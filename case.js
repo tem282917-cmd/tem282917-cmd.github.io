@@ -11,7 +11,12 @@
  const prototype=p.kind==='demo';
  const groupLabel=prototype?'Demo':'项目';
  const e=p.entry,i=entries.indexOf(p),asset=f=>filename(e,f), ext=(label,url)=>'<a target="_blank" rel="noopener noreferrer" href="'+escape(url)+'">'+escape(label)+' ↗</a>';
- const pic=(f,c,cls='')=>'<button type="button" class="document-image '+cls+'" data-large="'+asset(f)+'" aria-label="查看原图，'+escape(c)+'"><img loading="'+(cls==='cover-still'?'eager':'lazy')+'" src="'+asset(f)+'" alt="'+escape(c)+'"></button>';
+ const preview=f=>asset(e.previews?.[f] || f);
+ const pic=(f,c,cls='')=>{
+   const source=cls==='cover-still' ? 'fetchpriority="high" src'
+     : f===e.documentPlate?.src ? 'loading="lazy" decoding="async" src' : 'decoding="async" data-src';
+   return '<button type="button" class="document-image '+cls+'" data-large="'+asset(f)+'" aria-label="查看原图，'+escape(c)+'"><img '+source+'="'+preview(f)+'" alt="'+escape(c)+'"></button>';
+ };
 
  const wrapTitle='<h1 tabindex="-1" data-detail-title>'+escape(e.cn)+(e.en?'<span class="cartridge-word" lang="en">'+escape(e.en)+'</span>':'')+'</h1>';
  const statement='<span>'+escape(e.hook).replace('，','，</span><span>')+'</span>';
@@ -30,16 +35,16 @@
  const summary='<section class="dossier shell" aria-label="项目与分工">'+card+'<div class="entry-prose"><h2>'+(prototype?'原型概况':'项目概况')+'</h2><p>'+escape(e.intro)+'</p><p>'+escape(e.end)+'</p><h2>个人职责</h2><ul>'+e.tasks.map(x=>'<li>'+escape(x)+'</li>').join('')+'</ul>'+narrative+'</div></section>';
  function interactiveExcerpt(label) {
    const buttons=e.excerpt.options.map(([choice],idx)=>'<button type="button" data-path="'+idx+'" aria-pressed="false">'+escape(choice)+'</button>').join('');
-   return '<figure class="example excerpt"><div class="example-frame"><img src="'+asset(story.frame)+'" loading="lazy" alt="'+escape(story.frameAlt)+'">'+
+   return '<figure class="example excerpt"><div class="example-frame"><img data-src="'+preview(story.frame)+'" decoding="async" alt="'+escape(story.frameAlt)+'">'+
      '<div class="story-choice"><div class="excerpt-copy" aria-live="polite" aria-atomic="true"><strong>'+escape(e.excerpt.heading)+'</strong><p>'+escape(e.excerpt.question)+'</p></div>'+
      '<div class="choice-keys" role="group" aria-label="切换剧情选择">'+buttons+'</div></div></div>'+
      '<figcaption><span>'+label+'</span><button type="button" class="reset-choice" disabled>重新选择 ↺</button></figcaption></figure>';
  }
  function storyMedia(){
-   const label=escape(story.film), poster='<img loading="lazy" src="'+asset(story.frame)+'" alt="'+escape(story.frameAlt)+'">'+playmark;
+   const label=escape(story.film), poster='<img decoding="async" data-src="'+preview(story.frame)+'" alt="'+escape(story.frameAlt)+'">'+playmark;
    const local=e.movie, start=story.cue;
    const player=e.excerpt?null:local
-      ?'<video controls hidden playsinline preload="none" poster="'+asset(story.frame)+'" src="'+asset(local[0])+'" aria-label="'+label+'"></video>'+
+      ?'<video controls hidden playsinline preload="none" src="'+asset(local[0])+'" aria-label="'+label+'"></video>'+
         '<button type="button" class="play-surface" data-from="0" aria-label="播放'+label+'，时长 '+escape(local[2])+'">'+poster+'<time>'+escape(local[2])+'</time></button>'
       :'<a class="play-surface" target="_blank" rel="noopener noreferrer" href="'+escape(e.full)+'" aria-label="在哔哩哔哩观看'+label+'">'+poster+'<span class="external-film">哔哩哔哩 ↗</span></a>';
    const seek=e.excerpt?null:start!=null?'<button type="button" class="replay" aria-label="从 '+formatTime(start)+' 播放'+escape(story.cueLabel)+'" data-from="'+start+'">'+playIcon+' '+formatTime(start)+' '+escape(story.cueLabel)+'</button>':(local?'<span>原片无声</span>':ext('在线观看',e.full));
@@ -80,6 +85,7 @@
  const video=detail.querySelector("video"),poster=detail.querySelector('.play-surface');
  if(video){
   detail.querySelectorAll('[data-from]').forEach(button=>button.onclick=()=>{
+   if (!video.poster) video.poster=preview(story.frame);
    poster.hidden=true;
    video.hidden=false;
    video.currentTime=Number(button.dataset.from);

@@ -152,7 +152,8 @@
     button.setAttribute("aria-label", "放大" + alt);
     const img = el("img");
     img.alt = alt;
-    img.src = file;
+    img.dataset.src = file;
+    img.decoding = "async";
     img.addEventListener("error", () => button.replaceWith(el("p", "media-error", "图片暂时无法显示。")));
     button.append(img);
     button.onclick = () => openImage(file, alt);
@@ -189,7 +190,8 @@
     const key = str(file).replace(/^media\//, "");
     const alternate = p.entry?.homeImages?.[key];
     if (!alternate) return {file:mediaPath(file), caption};
-    return {file:mediaPath("media/" + p.entry.folder + "/" + alternate[0]), caption:alternate[1]};
+    const preview = p.entry.previews?.[alternate[0]] || alternate[0];
+    return {file:mediaPath("media/" + p.entry.folder + "/" + preview), caption:alternate[1]};
   }
   function serialNumber(demo, i, total, className) {
     const node = el("span",className);
@@ -199,6 +201,29 @@
     node.style.setProperty("--position",i);
     return node;
   }
+  // Browser-native lazy loading still fetches several screens ahead.
+  // Restrict the initial downloads to the current page and its next 160px.
+  function requestImage(img) {
+    if (!img.dataset.src) return;
+    img.src = img.dataset.src;
+    delete img.dataset.src;
+  }
+  const nearView = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting || !target.isConnected || target.closest("[hidden]")) continue;
+      nearView.unobserve(target);
+      requestImage(target);
+    }
+  }, {rootMargin: "160px 0px"}) : null;
+
+  function watchImages(page) {
+    nearView?.disconnect();
+    for (const img of page.querySelectorAll("img[data-src]")) {
+      if (nearView) nearView.observe(img);
+      else requestImage(img);
+    }
+  }
+
   function indexRow(p, i, total) {
     const demo = isDemo(p);
     const link = el("a", demo ? "index-row demo-row" : "index-row");
@@ -210,8 +235,8 @@
       const thumb = el("div", "thumb");
       const img = el("img");
       img.alt = "";
-      img.loading = "lazy";
-      img.src = path;
+      img.decoding = "async";
+      img.dataset.src = path;
       img.onerror = () => { thumb.remove(); link.classList.add("no-thumb"); };
       thumb.append(img);
       link.append(thumb);
@@ -296,11 +321,14 @@
   let remaining = slidePeriod;
   let startedAt = null;
   let progress = null;
+  let aheadTimer;
+  let ahead;
   let overStage = false;
   let touching = false;
 
   function stopClock(reset = false) {
     clearTimeout(timer);
+    clearTimeout(aheadTimer);
     if (startedAt !== null) {
       remaining = Math.max(0, remaining - (performance.now() - startedAt));
       startedAt = null;
@@ -318,7 +346,16 @@
     const keyboardFocus = stage.querySelector(":focus-visible");
     caption.setAttribute("aria-live", motion.matches || keyboardFocus ? "polite" : "off");
     if (motion.matches || keyboardFocus || frames.length < 2 || !visible || document.hidden ||
-        home.hidden || viewer.open || menuDialog.open || touching || overStage) return;
+        home.hidden || viewer.open || menuDialog.open || touching || overStage || !cover.complete) return;
+    // Warm at most one frame, only while autoplay is running.
+    const next = frames[(slide + 1) % frames.length].file;
+    if (!navigator.connection?.saveData && ahead?.getAttribute("src") !== next) {
+      aheadTimer = setTimeout(() => {
+        ahead = new Image();
+        ahead.fetchPriority = "low";
+        ahead.src = next;
+      }, Math.min(1100, remaining / 2));
+    }
     startedAt = performance.now();
     if (canAnimateBar) {
       progress ??= choices[slide].animate([{transform:"scaleX(0)"}, {transform:"scaleX(1)"}],
@@ -482,8 +519,10 @@
   }
   find("[data-reel-prev]").addEventListener("click", () => selectFrame(slide - 1));
   find("[data-reel-next]").addEventListener("click", () => selectFrame(slide + 1));
+  cover.addEventListener("load", schedule);
   cover.onerror = () => {
     cover.hidden = true;
+    schedule();
     find("[data-reel-error]").hidden = false;
   };
   stage.addEventListener("keydown", event => {
@@ -787,19 +826,22 @@
     detail.hidden = !p;
     clearLights();
     if (p) overStage = touching = false;
+    else if (frames.length && cover.getAttribute("src") !== frames[slide].file) paintSlide(slide, false);
     schedule();
     scheduleSectionUpdate();
     if (p) {
       if (frames[slide]?.project !== p) {
         const index = frames.findIndex(frame => frame.project === p);
-        if (index >= 0) paintSlide(index, false);
+        if (index >= 0) { stopClock(true); slide = index; }
       }
       renderCase(p);
+      watchImages(detail);
       document.title = p.title + " · " + homeTitle;
       window.scrollTo(0, 0);
       if (interactive) detail.querySelector("h1").focus({preventScroll: true});
       return;
     }
+    watchImages(home);
     document.title = homeTitle;
     const returnProject = wasCase && projects.find(project => project.id === history.state?.pwIndexReturn);
     if (returnProject) {
@@ -832,6 +874,5 @@
     }
   }
   window.addEventListener("hashchange", () => route(true));
-  paintSlide(0, false);
   route(false);
 })();

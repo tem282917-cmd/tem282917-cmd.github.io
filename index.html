@@ -7,13 +7,27 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="游戏策划作品集，浏览项目、设计笔记与实机画面。">
   <link rel="icon" href="data:,">
+  <script>
+    (() => {
+      const hints = {"#pw-case-shadowclaw":"media/shadow/02-play-0024-castle-landmark.jpg","#pw-intro":"media/shadowclaw-detail-1.webp","#pw-case-mushroom":"media/mushroom/game-float-launcher-p02.preview-87bf81373792.webp","#pw-case-ddl":"media/ddl/01-gold-early-class-wave2-cover.png","#pw-case-lemmings":"media/lemmings/aim.preview-493efdd5ef9b.webp","#pw-case-high-speed-shooter":"media/movement/arena.png","#pw-case-tilu-xiaban":"media/tilu/character.preview-8ea541c7f8ab.webp"};
+      const direct = new URLSearchParams(location.search).get("case");
+      const key = location.hash || (direct ? "#pw-case-" + direct : "#pw-intro");
+      if (!Object.hasOwn(hints, key)) return;
+      const link = document.createElement("link");
+      link.rel = "preload";
+      link.as = "image";
+      link.fetchPriority = "high";
+      link.href = hints[key];
+      document.head.append(link);
+    })();
+  </script>
   <link rel="stylesheet" href="site.css?v=20261217-carbon1">
   <link rel="stylesheet" href="case.css?v=20261217-carbon1">
   <link rel="stylesheet" href="effects.css?v=20261217-motion1">
   <title>游戏策划作品集</title>
-  <script defer src="site-data.js?v=20261217-reel6"></script>
-  <script defer src="case.js?v=20261217-carbon1"></script>
-  <script defer src="site.js?v=20261217-motion1"></script>
+  <script defer src="site-data.js?v=20261217-fast1"></script>
+  <script defer src="case.js?v=20261217-fast1"></script>
+  <script defer src="site.js?v=20261217-fast1"></script>
 </head>
 <body>
   <a class="skip" href="#pw-works">跳到作品索引</a>
@@ -55,7 +69,7 @@
           <div class="device-window">
             <i class="register corners" aria-hidden="true"></i>
             <a data-poster class="reel-frame">
-              <img data-cover alt="">
+              <img data-cover fetchpriority="high" alt="">
               <span class="reel-error" data-reel-error hidden>图片暂时无法显示。</span>
             </a>
           </div>
