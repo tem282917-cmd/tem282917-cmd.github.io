@@ -139,8 +139,10 @@
     full.alt = alt;
     find("[data-error]").hidden = true;
     full.src = file;
+    const source = document.activeElement?.closest("[data-large],.art-button") || detail.querySelector(".cover-still");
     viewer.showModal();
     setScale(Boolean(options.real));
+    zoomFrom(source);
     viewer.querySelector("[data-close]").focus();
   }
   function picture(file, caption, alt) {
@@ -275,7 +277,6 @@
   let slide = 0;
   let timer;
   let visible = true;
-  let overImage = false;
   const choices = frames.map((frame, index) => {
     const button = el("button", "reel-pick", num(index + 1));
     button.type = "button";
@@ -287,30 +288,178 @@
   stage.hidden = !frames.length;
   find("[data-reel-controls]").hidden = frames.length < 2;
 
-  function schedule() {
+  // 计时与页码下划线共用同一个剩余时长，暂停后从原处接续。
+  const slidePeriod = 3000;
+  const ease = "cubic-bezier(.2,.77,.19,1)";
+  const finePointer = matchMedia("(pointer:fine) and (hover:hover)");
+  const canAnimateBar = typeof KeyframeEffect !== "undefined" && "pseudoElement" in KeyframeEffect.prototype;
+  let remaining = slidePeriod;
+  let startedAt = null;
+  let progress = null;
+  let overStage = false;
+  let touching = false;
+
+  function stopClock(reset = false) {
     clearTimeout(timer);
+    if (startedAt !== null) {
+      remaining = Math.max(0, remaining - (performance.now() - startedAt));
+      startedAt = null;
+    }
+    progress?.pause();
+    if (reset || motion.matches) {
+      progress?.cancel();
+      progress = null;
+      remaining = slidePeriod;
+    }
+  }
+
+  function schedule() {
+    stopClock();
     const keyboardFocus = stage.querySelector(":focus-visible");
     caption.setAttribute("aria-live", motion.matches || keyboardFocus ? "polite" : "off");
-    if (motion.matches || keyboardFocus || frames.length < 2 || !visible || document.hidden || home.hidden || overImage) return;
+    if (motion.matches || keyboardFocus || frames.length < 2 || !visible || document.hidden ||
+        home.hidden || viewer.open || menuDialog.open || touching || overStage) return;
+    startedAt = performance.now();
+    if (canAnimateBar) {
+      progress ??= choices[slide].animate([{transform:"scaleX(0)"}, {transform:"scaleX(1)"}],
+        {duration:slidePeriod, pseudoElement:"::after", fill:"both"});
+      progress.currentTime = slidePeriod - remaining;
+      progress.play();
+    }
     timer = setTimeout(() => {
-      if (!viewer.open && !menuDialog.open) paintSlide(slide + 1, true);
+      paintSlide(slide + 1, true);
       schedule();
-    }, 3000);
+    }, remaining);
   }
+
+  // 等新图解码后才移走上一张。快速连点时，只保留最后一次切换。
+  function prepareChange(next, animate) {
+    stopClock(true);
+    poster.querySelector(".fx-outgoing")?.remove();
+    if (!animate || motion.matches || next === slide || !cover.complete || !cover.naturalWidth) return;
+    const forward = (slide === frames.length - 1 && next === 0) ||
+      (next > slide && !(slide === 0 && next === frames.length - 1));
+    const previous = cover.cloneNode(false);
+    previous.removeAttribute("data-cover");
+    previous.className = "fx-outgoing";
+    previous.alt = "";
+    previous.setAttribute("aria-hidden", "true");
+    poster.append(previous);
+    queueMicrotask(async () => {
+      try {
+        await cover.decode();
+        if (!previous.isConnected || motion.matches || home.hidden) return;
+        const end = forward ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)";
+        const wipe = previous.animate([{clipPath:"inset(0 0 0 0)"}, {clipPath:end}],
+          {duration:390, easing:ease, fill:"both"});
+        caption.querySelector("a")?.animate([{opacity:.45, translate:"0 4px"}, {opacity:1, translate:"0 0"}],
+          {duration:235, easing:ease});
+        await wipe.finished;
+      } catch {
+        // 连续切图会中断解码，实际图片加载失败由 cover.onerror 处理。
+      } finally {
+        previous.remove();
+      }
+    });
+  }
+
+  function zoomFrom(source) {
+    if (!source || motion.matches) return;
+    const r = source.getBoundingClientRect();
+    const v = viewer.getBoundingClientRect();
+    const x = r.left + r.width / 2 - v.left - v.width / 2;
+    const y = r.top + r.height / 2 - v.top - v.height / 2;
+    const factor = Math.min(.92, Math.max(.36, Math.min(r.width / v.width, r.height / v.height)));
+    viewer.animate([{opacity:.2, transform:"translate(" + x + "px," + y + "px) scale(" + factor + ")"},
+      {opacity:1, transform:"none"}], {duration:275, easing:ease});
+  }
+
+  // 网格与大编号向相反方向轻移。鼠标停止或离开后，插值完成即停止请求帧。
+  const lights = new Map();
+  let lightFrame = 0;
+  function requestLight() {
+    if (!lightFrame) lightFrame = requestAnimationFrame(renderLight);
+  }
+  function renderLight() {
+    lightFrame = 0;
+    for (const [box, pos] of lights) {
+      pos.x += (pos.tx - pos.x) * .16;
+      pos.y += (pos.ty - pos.y) * .16;
+      const set = (key, value) => box.style.setProperty("--fx-" + key, value);
+      set("x", (50 + 50 * pos.x).toFixed(1) + "%");
+      set("y", (50 + 50 * pos.y).toFixed(1) + "%");
+      set("grid-x", (2.6 * pos.x).toFixed(2) + "px");
+      set("grid-y", (2.2 * pos.y).toFixed(2) + "px");
+      set("num-x", (-10 * pos.x).toFixed(2) + "px");
+      set("num-y", (-7 * pos.y).toFixed(2) + "px");
+      if (Math.abs(pos.tx - pos.x) + Math.abs(pos.ty - pos.y) > .002) {
+        requestLight();
+      } else if (!box.hasAttribute("data-lit")) {
+        for (const k of ["x","y","grid-x","grid-y","num-x","num-y"]) box.style.removeProperty("--fx-" + k);
+        lights.delete(box);
+      }
+    }
+  }
+  function resetLight(box) {
+    box.removeAttribute("data-lit");
+    const pos = lights.get(box);
+    if (pos) {
+      pos.tx = pos.ty = 0;
+      requestLight();
+    }
+  }
+  function clearLights() {
+    for (const box of lights.keys()) resetLight(box);
+  }
+  document.addEventListener("pointermove", event => {
+    if (!finePointer.matches || motion.matches || event.pointerType !== "mouse") return;
+    const box = event.target.closest(".spotlight,.contact-section");
+    const frame = event.target.closest(".thumb,.reel-frame,.document-image");
+    const bounds = frame?.getBoundingClientRect();
+    if (box) {
+      const r = box.getBoundingClientRect();
+      if (!lights.has(box)) lights.set(box, {x:0, y:0, tx:0, ty:0});
+      const pos = lights.get(box);
+      pos.tx = 2 * (event.clientX - r.left) / r.width - 1;
+      pos.ty = 2 * (event.clientY - r.top) / r.height - 1;
+      if (!box.hasAttribute("data-lit")) box.setAttribute("data-lit", "");
+      requestLight();
+    }
+    if (frame) {
+      const x = event.clientX - bounds.left;
+      frame.style.setProperty("--fx-edge-x", x + "px");
+      frame.style.setProperty("--fx-edge-y", (event.clientY - bounds.top) + "px");
+      frame.style.setProperty("--fx-shift", ((.5 - x / bounds.width) * 10).toFixed(1) + "px");
+    }
+  }, {passive:true});
+  document.addEventListener("pointerout", event => {
+    const box = event.target.closest?.("[data-lit]");
+    if (box && !box.contains(event.relatedTarget)) resetLight(box);
+  }, {passive:true});
+  finePointer.addEventListener("change", clearLights);
+  motion.addEventListener("change", clearLights);
+  for (const row of rows.values()) {
+    row.addEventListener("pointerenter", event => {
+      const r = row.getBoundingClientRect();
+      const origin = 100 * (event.clientX - r.left) / r.width;
+      row.style.setProperty("--fx-origin", Math.min(100, Math.max(0, origin)) + "%");
+    });
+  }
+  for (const dialog of [viewer, menuDialog]) {
+    new MutationObserver(schedule).observe(dialog, {attributes:true, attributeFilter:["open"]});
+  }
+
   function paintSlide(index, animate) {
     if (!frames.length) return;
-    slide = (index + frames.length) % frames.length;
+    const next = (index + frames.length) % frames.length;
+    prepareChange(next, animate);
+    slide = next;
     const frame = frames[slide];
     const alt = frame.caption;
     cover.alt = alt;
     cover.hidden = false;
     find("[data-reel-error]").hidden = true;
     cover.src = frame.file;
-    if (animate && !motion.matches) {
-      poster.classList.remove("is-turning");
-      void poster.offsetWidth;
-      poster.classList.add("is-turning");
-    }
     const current = el("a");
     current.href = caseHref(frame.project);
     setDisplayTitle(current, frame.project.title);
@@ -345,11 +494,11 @@
   });
   stage.addEventListener("focusin", schedule);
   stage.addEventListener("focusout", () => queueMicrotask(schedule));
-  poster.addEventListener("pointerenter", event => {
-    if (event.pointerType === "mouse") { overImage = true; schedule(); }
+  stage.addEventListener("pointerenter", event => {
+    if (event.pointerType === "mouse") { overStage = true; schedule(); }
   });
-  poster.addEventListener("pointerleave", event => {
-    if (event.pointerType === "mouse") { overImage = false; schedule(); }
+  stage.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse") { overStage = false; schedule(); }
   });
   document.addEventListener("visibilitychange", schedule);
   motion.addEventListener("change", schedule);
@@ -362,7 +511,8 @@
   }
   let startTouch = null;
   poster.addEventListener("touchstart", event => {
-    clearTimeout(timer);
+    touching = true;
+    stopClock();
     const touch = event.touches[0];
     startTouch = event.touches.length === 1 ? {x: touch.clientX, y: touch.clientY} : null;
   }, {passive: true});
@@ -376,9 +526,10 @@
       }
     }
     startTouch = null;
+    touching = false;
     schedule();
   }, {passive: false});
-  poster.addEventListener("touchcancel", () => { startTouch = null; schedule(); });
+  poster.addEventListener("touchcancel", () => { startTouch = null; touching = false; schedule(); });
 
   function resourceLinks(p) {
     const resources = el("nav", "case-resources");
@@ -634,6 +785,8 @@
     homeHeader.hidden = Boolean(p && !p.entry);
     home.hidden = Boolean(p);
     detail.hidden = !p;
+    clearLights();
+    if (p) overStage = touching = false;
     schedule();
     scheduleSectionUpdate();
     if (p) {

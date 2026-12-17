@@ -1,0 +1,143 @@
+/* 首页与案例页动效。保留原有网格、字号和图文比例。 */
+@property --fx-from {syntax:"<percentage>";initial-value:0%;inherits:false}
+@property --fx-to {syntax:"<percentage>";initial-value:100%;inherits:false}
+@property --fx-glow {syntax:"<number>";initial-value:0;inherits:true}
+html[data-palette=carbon]{
+  --fx-ease:cubic-bezier(.19,.79,.22,1);
+  --fx-lift:0 5px 10px -6px rgb(22 22 22/.19),0 12px 24px -14px rgb(8 35 82/.3);
+  --fx-float:0 6px 10px -5px rgb(8 35 82/.21),0 20px 30px -13px rgb(8 35 82/.34);
+}
+html[data-palette=carbon] [data-poster] img.fx-outgoing {
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;
+  object-fit:contain;background:#111;animation:none;
+}
+html[data-palette=carbon][data-style=industrial] {
+  [data-poster].is-turning img {animation:none}
+  :is(a,button):focus-visible {outline-offset:3px}
+  .primary-nav .navico {transition:color .18s}
+  :is(.primary-nav a,.education-entries a):is(:hover,:focus-visible) .navico{color:var(--mark)}
+  .index-row :is(.row-num,.jump,.row-title),.education-entries a,.entry-siblings strong {transition:color .2s ease,transform .23s var(--fx-ease)}
+  .index-row:is(:hover,:focus-visible) .row-title, .entry-siblings a:is(:hover,:focus-visible) strong {color:var(--blue-70)}
+  .index-row:is(:hover,:focus-visible) .row-title {text-decoration:none}
+  .entry-context a:is(:hover,:focus-visible),.education-entries a:is(:hover,:focus-visible){color:var(--blue-70)}
+  .education-entries a:hover, .contact-email:hover,.entry-context a:hover,.education-entries li:hover a {text-decoration-thickness:1px;text-underline-offset:.25em}
+  .home-header .primary-nav a:hover {text-decoration:none}
+  .reel-pick:not([aria-current=true]):hover{text-decoration:none}
+  .home-header .primary-nav a:not(.nav-home):is(:hover,:focus-visible)::after {transform:scaleX(1);background-color:var(--mark)}
+  .portfolio-case .cover-still:hover img {filter:none}
+  .portfolio-case .cover-still,.portfolio-case .document-image,.portfolio-case .play-surface {isolation:isolate}
+  .portfolio-case .showcase .play-surface:is(:hover,:focus-visible) .play-glyph {background:var(--blue-70)}
+}
+/* 阴影只跟着画面，文字区不加底板。 */
+html[data-palette=carbon]{
+  .cover-lead .folio {opacity:.80}
+  :is(.row-period,.index-groups-nav,.education-period,.frame-meta span+span,.entry-meta dt,.outcome dt) {opacity:.82}
+  .chapter {opacity:.72}
+  .device-window {box-shadow:0 3px 5px rgb(0 21 65/.09),0 15px 22px -10px rgb(0 21 65/.28)}
+  .index-row .thumb {box-shadow:var(--fx-lift)}
+  .device-window:has(:is(.reel-frame,.cover-still):is(:hover,:focus-visible)),
+  .stage:has(.reel-caption a:is(:hover,:focus-visible)) .device-window,
+  .index-row:is(:hover,:focus-visible) .thumb {box-shadow:var(--fx-float)}
+  .portfolio-case .outcome {box-shadow:inset 0 0 0 1px var(--line),0 5px 15px -12px rgb(22 22 22/.31)}
+  .portfolio-case .project-gallery {box-shadow:var(--fx-lift)}
+  .index-row:is(:hover,:focus-visible) .thumb img{scale:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  html[data-palette=carbon][data-style=industrial]{
+    :is(.index-cta,.contact-resume,.original-photo,.reel-step,.reel-pick,.choice-keys button){transition:translate .17s var(--fx-ease),scale .17s var(--fx-ease),background-color .17s}
+    :is(.index-cta,.contact-resume,.original-photo,.reel-step,.reel-pick,.choice-keys button):active{scale:.967}
+    .stage:has([data-poster]:is(:hover,:focus-visible)) .reel-caption a::after {transform:translate(3px,-3px)}
+    .index-row:is(:hover,:focus-visible) .jump {transform:translate(3px,-3px)}
+    .education-entries a::before,.play-glyph{transition:transform .23s var(--fx-ease),background-color .2s}
+    .education-entries a:is(:hover,:focus-visible)::before{transform:translate(2px,-2px)}
+    .play-surface:is(:hover,:focus-visible) .play-glyph{transform:scale(1.08)}
+    .home-header .primary-nav a:hover {translate:none}
+  }
+  html[data-palette=carbon]{
+    .index-row,.index-row:hover {translate:none}
+    .device-window,.index-row .thumb {transition:box-shadow .35s var(--fx-ease),translate .33s var(--fx-ease)}
+    .device-window:has(:is(.reel-frame,.cover-still):is(:hover,:focus-visible)),
+    .stage:has(.reel-caption a:is(:hover,:focus-visible)) .device-window {translate:0 -3px}
+    .index-row:is(:hover,:focus-visible) .thumb {translate:0 -4px}
+    .device-window:has(:is(.reel-frame,.cover-still):active),.index-row:active .thumb{translate:0 0;box-shadow:var(--fx-lift)}
+    .register,.entry-machine .device-window::before,.entry-machine .device-window::after{transition:translate .33s var(--fx-ease),inset .33s var(--fx-ease)}
+    .device-window:has([data-poster]:is(:hover,:focus-visible)) .register{inset:-6px}
+    .entry-machine .device-window:has(.cover-still:is(:hover,:focus-visible))::before {translate:3px 0}
+    .entry-machine .device-window:has(.cover-still:is(:hover,:focus-visible))::after {translate:-3px 0}
+    .viewer[open]::backdrop,.menu-panel[open]::backdrop{animation:fx-backdrop .22s ease-out both}
+    .menu-panel[open]{animation:fx-menu .24s var(--fx-ease) both}
+    :is(.index-cta,.contact-resume):is(:hover,:focus-visible) {translate:0 -2px}
+  }
+}
+/* 只驱动已有的刻度、蓝色定位块与页码下划线。 */
+html[data-palette=carbon]{
+  .stage .device-top::after{
+    --fx-from:var(--start);--fx-to:var(--finish,var(--stop));
+    background:linear-gradient(to right,transparent var(--fx-from),white var(--fx-from) var(--fx-to),transparent var(--fx-to)),var(--tick-track);
+  }
+  [data-home] .stage .device-top::after {
+    background:linear-gradient(90deg,var(--tick-track) var(--fx-from),transparent var(--fx-from) var(--fx-to),var(--tick-track) var(--fx-to)),
+    linear-gradient(90deg,var(--blue-70) 8%,white 19%);
+  }
+  .portfolio-case .stage .device-top::after{
+    background:linear-gradient(90deg,var(--tick-track) var(--fx-from),transparent var(--fx-from) var(--fx-to),var(--tick-track) var(--fx-to)),var(--tick-highlight,linear-gradient(to right,var(--blue-70) 24%,white 30%))
+  }
+  .stage .reel-pick[aria-current=true]::after{background-color:white}
+  .stage .reel-pick:not([aria-current=true])::after {background-color:#ffffffac}
+  .index-row::after {transform-origin:var(--fx-origin,left) center}
+  .index-row:is(:hover,:focus-visible) .row-num::after{background-color:var(--blue-70)}
+  .education-entries li:has(a:is(:hover,:focus-visible)) {border-color:var(--mark)}
+  .entry-context:has(a:is(:hover,:focus-visible)){border-color:var(--mark)}
+  .portfolio-case .showcase .document-image:is(:hover,:focus-visible){outline:solid 2px var(--rev);outline-offset:-3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  html[data-palette=carbon]{
+    .stage .device-top::after{transition:--fx-from .38s var(--fx-ease),--fx-to .38s var(--fx-ease)}
+    .stage .reel-pick::after{transition:transform .16s var(--fx-ease)}
+    .index-row::after{transition:transform .41s var(--fx-ease)}
+    .index-row:is(:hover,:focus-visible) .row-num::after{animation:fx-index .42s var(--fx-ease)}
+    .primary-nav a:not(.nav-home)::after{transition:transform .27s var(--fx-ease);transform-origin:left}
+    .education-entries li,.entry-context{transition:border-color .23s}
+    .choice-keys button[aria-pressed=true] {animation:fx-press .28s var(--fx-ease)}
+    .device-window:has(.cover-still:is(:hover,:focus-visible)) + .device-foot .original-photo::after {left:calc(100% - 14px)}
+  }
+}
+/* 网格与背景编号分层，鼠标只影响已有背景，实机画面保留原色。 */
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  html[data-palette=carbon]{
+    .spotlight,.contact-section{transition:--fx-glow .35s ease}
+    :is(.spotlight,.contact-section)[data-lit]{--fx-glow:1}
+    .draft-plane::before {
+      translate:var(--fx-grid-x,0px) var(--fx-grid-y,0px);
+      inset:-5px;
+      background-position:5px 5px;
+    }
+    .draft-plane::after {
+      background-image:radial-gradient(ellipse 440px 320px at var(--fx-x,50%) var(--fx-y,50%),rgb(255 255 255 / calc(.155 * var(--fx-glow))),transparent 95%),
+        linear-gradient(90deg,var(--deep-grid) 1px,transparent 1px),linear-gradient(var(--deep-grid) 1px,transparent 1px),linear-gradient(var(--mark) 0 0);
+      background-size:100% 100%,var(--module) var(--module),var(--module) var(--module),100% 100%;
+      background-position:0 0,var(--fx-grid-x,0px) var(--fx-grid-y,0px),var(--fx-grid-x,0px) var(--fx-grid-y,0px),0 0;
+    }
+    .spotlight .folio,.entry-copy::before {translate:var(--fx-num-x,0px) var(--fx-num-y,0px)}
+    .entry-copy::before{opacity:calc(.84 + .16 * var(--fx-glow))}
+    .contact-section::before,.portfolio-case .spotlight::after{background-image:radial-gradient(ellipse 440px 300px at var(--fx-x,50%) var(--fx-y,50%),rgb(255 255 255 / calc(.138 * var(--fx-glow))),transparent 98%),linear-gradient(var(--deep-grid) 1px,transparent 1px),linear-gradient(90deg,var(--deep-grid) 1px,transparent 1px),linear-gradient(var(--mark) 0 0);
+      background-size:100% 100%,var(--module) var(--module),var(--module) var(--module),100% 100%;
+    }
+    .index-row .thumb,.reel-frame,.document-image {position:relative}
+    .index-row .thumb::after,.reel-frame::after,.document-image::after {
+      content:"";position:absolute;z-index:4;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;
+      padding:2px;background:radial-gradient(ellipse 230px 185px at var(--fx-edge-x,50%) var(--fx-edge-y,50%),white,transparent);
+      mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude;
+    }
+    .index-row:hover .thumb::after,.reel-frame:hover::after,.document-image:hover::after {opacity:.92}
+    .index-row .thumb{transition:box-shadow .32s var(--fx-ease),translate .32s var(--fx-ease)}
+    .index-row:hover .thumb {box-shadow:var(--fx-shift,0px) 13px 28px -12px rgb(0 67 206/.38)}
+  }
+}
+@keyframes fx-index {from{transform:translateX(calc(-100% * var(--position))) scaleX(.35)}65%{transform:translateX(0) scaleX(1.12)}to{transform:none}}
+@keyframes fx-press{from{scale:.975}to{scale:1}}
+@keyframes fx-menu{from{translate:0 -8px;opacity:0}to{translate:0 0;opacity:1}}
+@keyframes fx-backdrop{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  html[data-palette=carbon][data-style=industrial] :is(.index-row,.thumb img,.reel-step,.reel-caption a::after,.jump,.entry-siblings a,.primary-nav a,.index-cta,.original-photo,.contact-resume,.contact-email,.play-glyph){transition:none;translate:none;scale:1}
+}
